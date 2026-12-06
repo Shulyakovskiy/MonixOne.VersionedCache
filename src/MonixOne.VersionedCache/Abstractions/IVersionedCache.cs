@@ -12,7 +12,8 @@ public interface IVersionedCache
     /// </summary>
     Task<VersionedCacheEntry<T>?> GetAsync<T>(
         string key,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Gets cached projections for the supplied keys. Every distinct key is present in the result;
@@ -21,7 +22,8 @@ public interface IVersionedCache
     /// </summary>
     Task<IReadOnlyDictionary<string, VersionedCacheEntry<T>?>> GetManyAsync<T>(
         IReadOnlyCollection<string> keys,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Stores <paramref name="value"/> only when <paramref name="version"/> is newer than the
@@ -33,7 +35,8 @@ public interface IVersionedCache
         long version,
         T value,
         TimeSpan ttl,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Stores a versioned deletion marker only when <paramref name="version"/> is newer. The
@@ -43,5 +46,6 @@ public interface IVersionedCache
         string key,
         long version,
         TimeSpan ttl,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }

@@ -5,7 +5,8 @@ namespace MonixOne.VersionedCache.Redis;
 internal static class RedisScripts
 {
     // Versions are decimal strings. Lua numbers are IEEE 754 doubles and cannot compare all Int64 values safely.
-    internal static readonly LuaScript SetIfNewer = LuaScript.Prepare("""
+    internal static readonly LuaScript SetIfNewer = LuaScript.Prepare(
+        """
         local function normalize_version(value)
             local normalized = string.gsub(value, '^0+', '')
             if normalized == '' then
@@ -59,5 +60,6 @@ internal static class RedisScripts
         redis.call('HSET', @key, 'v', incoming, 'd', @deleted, 'p', @payload)
         redis.call('PEXPIRE', @key, @ttlMilliseconds)
         return { '0', incoming }
-        """);
+        """
+    );
 }

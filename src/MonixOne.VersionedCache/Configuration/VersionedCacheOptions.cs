@@ -40,6 +40,8 @@ public sealed class VersionedCacheOptions
     internal bool HasValidServiceName => IsValidPrefixComponent(ServiceName);
 
     private static bool IsValidPrefixComponent(string? value) =>
-        !string.IsNullOrWhiteSpace(value) &&
-        !value.Any(static character => char.IsWhiteSpace(character) || character is ':' or '{' or '}');
+        !string.IsNullOrWhiteSpace(value)
+        && !value.Any(static character =>
+            char.IsWhiteSpace(character) || character is ':' or '{' or '}'
+        );
 }
