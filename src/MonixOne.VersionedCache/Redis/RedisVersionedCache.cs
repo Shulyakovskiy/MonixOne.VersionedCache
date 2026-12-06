@@ -22,7 +22,8 @@ public sealed class RedisVersionedCache : IVersionedCache
     /// </summary>
     public RedisVersionedCache(
         IConnectionMultiplexer connectionMultiplexer,
-        IOptions<VersionedCacheOptions> options)
+        IOptions<VersionedCacheOptions> options
+    )
     {
         ArgumentNullException.ThrowIfNull(connectionMultiplexer);
         ArgumentNullException.ThrowIfNull(options);
@@ -30,12 +31,18 @@ public sealed class RedisVersionedCache : IVersionedCache
         var cacheOptions = options.Value;
         if (!cacheOptions.HasValidEnvironmentName)
         {
-            throw new ArgumentException(VersionedCacheOptions.InvalidEnvironmentNameMessage, nameof(options));
+            throw new ArgumentException(
+                VersionedCacheOptions.InvalidEnvironmentNameMessage,
+                nameof(options)
+            );
         }
 
         if (!cacheOptions.HasValidServiceName)
         {
-            throw new ArgumentException(VersionedCacheOptions.InvalidServiceNameMessage, nameof(options));
+            throw new ArgumentException(
+                VersionedCacheOptions.InvalidServiceNameMessage,
+                nameof(options)
+            );
         }
 
         _keyPrefix = $"{cacheOptions.EnvironmentName}:{cacheOptions.ServiceName}:";
@@ -47,11 +54,14 @@ public sealed class RedisVersionedCache : IVersionedCache
     /// <inheritdoc />
     public async Task<VersionedCacheEntry<T>?> GetAsync<T>(
         string key,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ValidateKey(key);
 
-        var fields = await _database.HashGetAllAsync($"{_keyPrefix}{key}").WaitAsync(cancellationToken)
+        var fields = await _database
+            .HashGetAllAsync($"{_keyPrefix}{key}")
+            .WaitAsync(cancellationToken)
             .ConfigureAwait(false);
 
         if (fields.Length == 0)
@@ -80,30 +90,62 @@ public sealed class RedisVersionedCache : IVersionedCache
 
         if (versionValue.IsNull || deletedValue.IsNull || payloadValue.IsNull)
         {
-            throw new VersionedCacheCorruptedEntryException(key, "one or more required hash fields are missing");
+            throw new VersionedCacheCorruptedEntryException(
+                key,
+                "one or more required hash fields are missing"
+            );
         }
 
         var versionText = versionValue.ToString();
-        if (!long.TryParse(versionText, NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version <= 0)
+        if (
+            !long.TryParse(
+                versionText,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var version
+            )
+            || version <= 0
+        )
         {
-            throw new VersionedCacheCorruptedEntryException(key, "field 'v' is not a positive Int64");
+            throw new VersionedCacheCorruptedEntryException(
+                key,
+                "field 'v' is not a positive Int64"
+            );
         }
 
         var deleted = deletedValue.ToString();
         return deleted switch
         {
-            "1" when payloadValue.IsNullOrEmpty => new VersionedCacheEntry<T>(version, true, default),
-            "1" => throw new VersionedCacheCorruptedEntryException(key, "tombstone payload must be empty"),
-            "0" when !payloadValue.IsNullOrEmpty => new VersionedCacheEntry<T>(version, false, Deserialize<T>(key, payloadValue)),
-            "0" => throw new VersionedCacheCorruptedEntryException(key, "non-deleted entry payload is missing"),
-            _ => throw new VersionedCacheCorruptedEntryException(key, "field 'd' must be '0' or '1'")
+            "1" when payloadValue.IsNullOrEmpty => new VersionedCacheEntry<T>(
+                version,
+                true,
+                default
+            ),
+            "1" => throw new VersionedCacheCorruptedEntryException(
+                key,
+                "tombstone payload must be empty"
+            ),
+            "0" when !payloadValue.IsNullOrEmpty => new VersionedCacheEntry<T>(
+                version,
+                false,
+                Deserialize<T>(key, payloadValue)
+            ),
+            "0" => throw new VersionedCacheCorruptedEntryException(
+                key,
+                "non-deleted entry payload is missing"
+            ),
+            _ => throw new VersionedCacheCorruptedEntryException(
+                key,
+                "field 'd' must be '0' or '1'"
+            ),
         };
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, VersionedCacheEntry<T>?>> GetManyAsync<T>(
         IReadOnlyCollection<string> keys,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(keys);
 
@@ -115,7 +157,10 @@ public sealed class RedisVersionedCache : IVersionedCache
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var result = new Dictionary<string, VersionedCacheEntry<T>?>(distinctKeys.Length, StringComparer.Ordinal);
+        var result = new Dictionary<string, VersionedCacheEntry<T>?>(
+            distinctKeys.Length,
+            StringComparer.Ordinal
+        );
         for (var offset = 0; offset < distinctKeys.Length; offset += MaxConcurrentReads)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -143,7 +188,8 @@ public sealed class RedisVersionedCache : IVersionedCache
         long version,
         T value,
         TimeSpan ttl,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         ArgumentNullException.ThrowIfNull(value);
 
@@ -153,7 +199,8 @@ public sealed class RedisVersionedCache : IVersionedCache
             isDeleted: false,
             JsonSerializer.SerializeToUtf8Bytes(value, _serializerOptions),
             ttl,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <inheritdoc />
@@ -161,8 +208,8 @@ public sealed class RedisVersionedCache : IVersionedCache
         string key,
         long version,
         TimeSpan ttl,
-        CancellationToken cancellationToken = default) =>
-        WriteAsync(key, version, isDeleted: true, Array.Empty<byte>(), ttl, cancellationToken);
+        CancellationToken cancellationToken = default
+    ) => WriteAsync(key, version, isDeleted: true, Array.Empty<byte>(), ttl, cancellationToken);
 
     private async Task<CacheWriteResult> WriteAsync(
         string key,
@@ -170,14 +217,16 @@ public sealed class RedisVersionedCache : IVersionedCache
         bool isDeleted,
         byte[] payload,
         TimeSpan ttl,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ValidateKey(key);
         ValidateVersion(version);
         var ttlMilliseconds = GetTtlMilliseconds(ttl);
 
         // LuaScript uses StackExchange.Redis' built-in script cache (EVALSHA with automatic loading).
-        var result = await _database.ScriptEvaluateAsync(
+        var result = await _database
+            .ScriptEvaluateAsync(
                 RedisScripts.SetIfNewer,
                 new
                 {
@@ -185,8 +234,9 @@ public sealed class RedisVersionedCache : IVersionedCache
                     version = version.ToString(CultureInfo.InvariantCulture),
                     deleted = isDeleted ? "1" : "0",
                     payload = (RedisValue)payload,
-                    ttlMilliseconds = ttlMilliseconds.ToString(CultureInfo.InvariantCulture)
-                })
+                    ttlMilliseconds = ttlMilliseconds.ToString(CultureInfo.InvariantCulture),
+                }
+            )
             .WaitAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -200,14 +250,20 @@ public sealed class RedisVersionedCache : IVersionedCache
             var value = JsonSerializer.Deserialize<T>((byte[])payload!, _serializerOptions);
             if (value is null)
             {
-                throw new VersionedCacheCorruptedEntryException(key, "non-deleted entry payload is null");
+                throw new VersionedCacheCorruptedEntryException(
+                    key,
+                    "non-deleted entry payload is null"
+                );
             }
 
             return value;
         }
         catch (JsonException exception)
         {
-            throw new VersionedCacheCorruptedEntryException(key, $"payload cannot be deserialized as {typeof(T).Name}: {exception.Message}");
+            throw new VersionedCacheCorruptedEntryException(
+                key,
+                $"payload cannot be deserialized as {typeof(T).Name}: {exception.Message}"
+            );
         }
     }
 
@@ -215,15 +271,26 @@ public sealed class RedisVersionedCache : IVersionedCache
     {
         if (result.Resp2Type != ResultType.Array)
         {
-            throw new InvalidOperationException("Versioned cache Lua script returned an unexpected result.");
+            throw new InvalidOperationException(
+                "Versioned cache Lua script returned an unexpected result."
+            );
         }
 
         var values = (RedisResult[])result!;
-        if (values.Length != 2 ||
-            !long.TryParse(values[1].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var currentVersion) ||
-            currentVersion <= 0)
+        if (
+            values.Length != 2
+            || !long.TryParse(
+                values[1].ToString(),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var currentVersion
+            )
+            || currentVersion <= 0
+        )
         {
-            throw new InvalidOperationException("Versioned cache Lua script returned an invalid version.");
+            throw new InvalidOperationException(
+                "Versioned cache Lua script returned an invalid version."
+            );
         }
 
         var status = values[0].ToString() switch
@@ -231,7 +298,9 @@ public sealed class RedisVersionedCache : IVersionedCache
             "0" => CacheWriteStatus.Written,
             "1" => CacheWriteStatus.IgnoredSameVersion,
             "2" => CacheWriteStatus.IgnoredOlderVersion,
-            _ => throw new InvalidOperationException("Versioned cache Lua script returned an invalid write status.")
+            _ => throw new InvalidOperationException(
+                "Versioned cache Lua script returned an invalid write status."
+            ),
         };
 
         return new CacheWriteResult(status, currentVersion);
@@ -241,7 +310,11 @@ public sealed class RedisVersionedCache : IVersionedCache
     {
         if (ttl <= TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(ttl), ttl, "TTL must be greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                nameof(ttl),
+                ttl,
+                "TTL must be greater than zero."
+            );
         }
 
         return checked((long)Math.Ceiling(ttl.TotalMilliseconds));
@@ -251,7 +324,10 @@ public sealed class RedisVersionedCache : IVersionedCache
     {
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ArgumentException("Cache key must not be null, empty, or whitespace.", nameof(key));
+            throw new ArgumentException(
+                "Cache key must not be null, empty, or whitespace.",
+                nameof(key)
+            );
         }
     }
 
@@ -259,7 +335,11 @@ public sealed class RedisVersionedCache : IVersionedCache
     {
         if (version <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(version), version, "Version must be greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                nameof(version),
+                version,
+                "Version must be greater than zero."
+            );
         }
     }
 }

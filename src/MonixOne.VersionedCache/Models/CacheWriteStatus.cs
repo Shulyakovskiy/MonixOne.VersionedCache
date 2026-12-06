@@ -12,5 +12,5 @@ public enum CacheWriteStatus
     IgnoredSameVersion,
 
     /// <summary>The incoming version was older than the stored version and was ignored.</summary>
-    IgnoredOlderVersion
+    IgnoredOlderVersion,
 }

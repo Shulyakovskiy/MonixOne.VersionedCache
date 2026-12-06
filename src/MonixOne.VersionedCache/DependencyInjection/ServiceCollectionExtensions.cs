@@ -17,20 +17,28 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddVersionedCache(
         this IServiceCollection services,
-        Action<VersionedCacheOptions>? configure = null)
+        Action<VersionedCacheOptions>? configure = null
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        var optionsBuilder = services.AddOptions<VersionedCacheOptions>()
-            .Configure<IHostEnvironment, IConfiguration>(static (options, environment, configuration) =>
-            {
-                options.EnvironmentName = environment.EnvironmentName;
-                options.ServiceName = configuration["Service:Name"] ?? string.Empty;
-            })
-            .Validate(static options => options.HasValidEnvironmentName,
-                VersionedCacheOptions.InvalidEnvironmentNameMessage)
-            .Validate(static options => options.HasValidServiceName,
-                VersionedCacheOptions.InvalidServiceNameMessage)
+        var optionsBuilder = services
+            .AddOptions<VersionedCacheOptions>()
+            .Configure<IHostEnvironment, IConfiguration>(
+                static (options, environment, configuration) =>
+                {
+                    options.EnvironmentName = environment.EnvironmentName;
+                    options.ServiceName = configuration["Service:Name"] ?? string.Empty;
+                }
+            )
+            .Validate(
+                static options => options.HasValidEnvironmentName,
+                VersionedCacheOptions.InvalidEnvironmentNameMessage
+            )
+            .Validate(
+                static options => options.HasValidServiceName,
+                VersionedCacheOptions.InvalidServiceNameMessage
+            )
             .ValidateOnStart();
         if (configure is not null)
         {

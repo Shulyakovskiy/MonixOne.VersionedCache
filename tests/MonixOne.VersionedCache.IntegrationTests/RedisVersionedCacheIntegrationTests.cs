@@ -36,7 +36,11 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     [InlineData("dev", "identity-service", "prod", "identity-service")]
     [InlineData("prod", "identity-service", "prod", "profile-service")]
     public async Task Registration_IsolatesWritesAndReadsByEnvironmentAndService(
-        string firstEnvironment, string firstService, string secondEnvironment, string secondService)
+        string firstEnvironment,
+        string firstService,
+        string secondEnvironment,
+        string secondService
+    )
     {
         using var firstProvider = CreateServiceProvider(firstEnvironment, firstService);
         using var secondProvider = CreateServiceProvider(secondEnvironment, secondService);
@@ -52,8 +56,14 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         AssertEntry(await firstCache.GetAsync<TestValue>(key), 1, false, "first");
         AssertEntry(await secondCache.GetAsync<TestValue>(key), 100, false, "second");
         var database = fixture.Connection.GetDatabase();
-        Assert.Equal("1", (string?)await database.HashGetAsync($"{firstEnvironment}:{firstService}:{key}", "v"));
-        Assert.Equal("100", (string?)await database.HashGetAsync($"{secondEnvironment}:{secondService}:{key}", "v"));
+        Assert.Equal(
+            "1",
+            (string?)await database.HashGetAsync($"{firstEnvironment}:{firstService}:{key}", "v")
+        );
+        Assert.Equal(
+            "100",
+            (string?)await database.HashGetAsync($"{secondEnvironment}:{secondService}:{key}", "v")
+        );
         Assert.False(await database.KeyExistsAsync(key));
     }
 
@@ -61,7 +71,9 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     [InlineData("prod", "identity-service")]
     [InlineData("dev", "profile-service")]
     public async Task DeleteAsync_AndGetManyAsync_AreIsolatedByEnvironmentAndService(
-        string secondEnvironment, string secondService)
+        string secondEnvironment,
+        string secondService
+    )
     {
         using var firstProvider = CreateServiceProvider("dev", "identity-service");
         using var secondProvider = CreateServiceProvider(secondEnvironment, secondService);
@@ -92,12 +104,14 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         var cache = fixture.CreateCache();
         var key = NewKey();
         var database = fixture.Connection.GetDatabase();
-        await database.HashSetAsync(key,
-        [
-            new HashEntry("v", "100"),
-            new HashEntry("d", "0"),
-            new HashEntry("p", "{\"name\":\"legacy\"}")
-        ]);
+        await database.HashSetAsync(
+            key,
+            [
+                new HashEntry("v", "100"),
+                new HashEntry("d", "0"),
+                new HashEntry("p", "{\"name\":\"legacy\"}"),
+            ]
+        );
 
         Assert.Null(await cache.GetAsync<TestValue>(key));
         var result = await cache.SetAsync(key, 1, new TestValue("isolated"), Ttl);
@@ -137,7 +151,9 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         await cache.DeleteAsync(deletedKey, 11, Ttl, CancellationToken.None);
 
         var entries = await cache.GetManyAsync<TestValue>(
-            [activeKey, missingKey, deletedKey, activeKey], CancellationToken.None);
+            [activeKey, missingKey, deletedKey, activeKey],
+            CancellationToken.None
+        );
 
         Assert.Equal(3, entries.Count);
         AssertEntry(entries[activeKey], 10, false, "active");
@@ -150,8 +166,20 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var cache = fixture.CreateCache();
         var keys = Enumerable.Range(0, 260).Select(static _ => NewKey()).ToArray();
-        await cache.SetAsync(keys[255], 10, new TestValue("first batch"), Ttl, CancellationToken.None);
-        await cache.SetAsync(keys[256], 11, new TestValue("second batch"), Ttl, CancellationToken.None);
+        await cache.SetAsync(
+            keys[255],
+            10,
+            new TestValue("first batch"),
+            Ttl,
+            CancellationToken.None
+        );
+        await cache.SetAsync(
+            keys[256],
+            11,
+            new TestValue("second batch"),
+            Ttl,
+            CancellationToken.None
+        );
 
         var entries = await cache.GetManyAsync<TestValue>(keys, CancellationToken.None);
 
@@ -167,10 +195,12 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var cache = fixture.CreateCache();
 
-        await Assert.ThrowsAsync<ArgumentNullException>(
-            () => cache.GetManyAsync<TestValue>(null!, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => cache.GetManyAsync<TestValue>([NewKey(), " "], CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            cache.GetManyAsync<TestValue>(null!, CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            cache.GetManyAsync<TestValue>([NewKey(), " "], CancellationToken.None)
+        );
         Assert.Empty(await cache.GetManyAsync<TestValue>([], CancellationToken.None));
     }
 
@@ -179,10 +209,13 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var cache = fixture.CreateCache();
         var key = NewKey();
-        await fixture.Connection.GetDatabase().HashSetAsync($"test:identity-service:{key}", "other", "value");
+        await fixture
+            .Connection.GetDatabase()
+            .HashSetAsync($"test:identity-service:{key}", "other", "value");
 
-        var exception = await Assert.ThrowsAsync<VersionedCacheCorruptedEntryException>(
-            () => cache.GetManyAsync<TestValue>([NewKey(), key], CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<VersionedCacheCorruptedEntryException>(() =>
+            cache.GetManyAsync<TestValue>([NewKey(), key], CancellationToken.None)
+        );
 
         Assert.Equal(key, exception.Key);
     }
@@ -194,8 +227,20 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         var key = NewKey();
         await cache.SetAsync(key, 10, new TestValue("v10"), Ttl, CancellationToken.None);
 
-        var duplicate = await cache.SetAsync(key, 10, new TestValue("duplicate"), Ttl, CancellationToken.None);
-        var older = await cache.SetAsync(key, 9, new TestValue("older"), Ttl, CancellationToken.None);
+        var duplicate = await cache.SetAsync(
+            key,
+            10,
+            new TestValue("duplicate"),
+            Ttl,
+            CancellationToken.None
+        );
+        var older = await cache.SetAsync(
+            key,
+            9,
+            new TestValue("older"),
+            Ttl,
+            CancellationToken.None
+        );
         var entry = await cache.GetAsync<TestValue>(key, CancellationToken.None);
 
         Assert.Equal(new CacheWriteResult(CacheWriteStatus.IgnoredSameVersion, 10), duplicate);
@@ -213,7 +258,10 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         await AssertRoundTripAsync(cache, 42);
         await AssertRoundTripAsync(cache, Guid.Parse("019d2af8-cac1-7a0e-a1fb-6e0ff1646530"));
         await AssertRoundTripAsync(cache, timestamp);
-        await AssertRoundTripAsync(cache, new NestedValue("profile", null, new ChildValue("nested", timestamp)));
+        await AssertRoundTripAsync(
+            cache,
+            new NestedValue("profile", null, new ChildValue("nested", timestamp))
+        );
     }
 
     [Fact]
@@ -224,7 +272,13 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         await cache.SetAsync(key, 10, new TestValue("active"), Ttl, CancellationToken.None);
 
         var tombstone = await cache.DeleteAsync(key, 11, Ttl, CancellationToken.None);
-        var stale = await cache.SetAsync(key, 10, new TestValue("late"), Ttl, CancellationToken.None);
+        var stale = await cache.SetAsync(
+            key,
+            10,
+            new TestValue("late"),
+            Ttl,
+            CancellationToken.None
+        );
         var entry = await cache.GetAsync<TestValue>(key, CancellationToken.None);
 
         Assert.Equal(new CacheWriteResult(CacheWriteStatus.Written, 11), tombstone);
@@ -237,10 +291,13 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var cache = fixture.CreateCache();
         var key = NewKey();
-        await fixture.Connection.GetDatabase().HashSetAsync($"test:identity-service:{key}", "d", "0");
+        await fixture
+            .Connection.GetDatabase()
+            .HashSetAsync($"test:identity-service:{key}", "d", "0");
 
-        var exception = await Assert.ThrowsAsync<VersionedCacheCorruptedEntryException>(
-            () => cache.GetAsync<TestValue>(key, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<VersionedCacheCorruptedEntryException>(() =>
+            cache.GetAsync<TestValue>(key, CancellationToken.None)
+        );
 
         Assert.Equal(key, exception.Key);
         Assert.DoesNotContain("payload", exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -251,14 +308,24 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var cache = fixture.CreateCache();
 
-        await Assert.ThrowsAsync<ArgumentException>(
-            () => cache.SetAsync(" ", 1, new TestValue("value"), Ttl, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => cache.SetAsync(NewKey(), 0, new TestValue("value"), Ttl, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => cache.SetAsync(NewKey(), 1, new TestValue("value"), TimeSpan.Zero, CancellationToken.None));
-        await Assert.ThrowsAsync<ArgumentNullException>(
-            () => cache.SetAsync<string>(NewKey(), 1, null!, Ttl, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            cache.SetAsync(" ", 1, new TestValue("value"), Ttl, CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            cache.SetAsync(NewKey(), 0, new TestValue("value"), Ttl, CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            cache.SetAsync(
+                NewKey(),
+                1,
+                new TestValue("value"),
+                TimeSpan.Zero,
+                CancellationToken.None
+            )
+        );
+        await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            cache.SetAsync<string>(NewKey(), 1, null!, Ttl, CancellationToken.None)
+        );
     }
 
     [Fact]
@@ -276,9 +343,14 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         await cache.SetAsync(key, 9, new TestValue("older"), ttl, CancellationToken.None);
         var ttlAfterOlder = await fixture.GetPreciseTtlAsync(key, CancellationToken.None);
 
-        Assert.True(ttlBeforeDuplicate > 0 && ttlAfterDuplicate > 0 && ttlAfterOlder > 0,
-            "The entry expired before TTL assertions completed.");
-        Assert.True(ttlAfterDuplicate <= ttlBeforeDuplicate, "A duplicate write refreshed the TTL.");
+        Assert.True(
+            ttlBeforeDuplicate > 0 && ttlAfterDuplicate > 0 && ttlAfterOlder > 0,
+            "The entry expired before TTL assertions completed."
+        );
+        Assert.True(
+            ttlAfterDuplicate <= ttlBeforeDuplicate,
+            "A duplicate write refreshed the TTL."
+        );
         Assert.True(ttlAfterOlder <= ttlAfterDuplicate, "An older write refreshed the TTL.");
     }
 
@@ -306,8 +378,17 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         var key = NewKey();
         var versions = Enumerable.Range(1, 100).OrderBy(static _ => Random.Shared.Next()).ToArray();
 
-        await Task.WhenAll(versions.Select(version =>
-            cache.SetAsync(key, version, new TestValue($"v{version}"), Ttl, CancellationToken.None)));
+        await Task.WhenAll(
+            versions.Select(version =>
+                cache.SetAsync(
+                    key,
+                    version,
+                    new TestValue($"v{version}"),
+                    Ttl,
+                    CancellationToken.None
+                )
+            )
+        );
 
         var entry = await cache.GetAsync<TestValue>(key, CancellationToken.None);
         AssertEntry(entry, 100, false, "v100");
@@ -318,12 +399,23 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var cache = fixture.CreateCache();
         var key = NewKey();
-        var versions = Enumerable.Range(1, 500).Concat(Enumerable.Range(1, 500))
+        var versions = Enumerable
+            .Range(1, 500)
+            .Concat(Enumerable.Range(1, 500))
             .OrderBy(static _ => Random.Shared.Next())
             .ToArray();
 
-        await Task.WhenAll(versions.Select(version =>
-            cache.SetAsync(key, version, new TestValue($"v{version}"), Ttl, CancellationToken.None)));
+        await Task.WhenAll(
+            versions.Select(version =>
+                cache.SetAsync(
+                    key,
+                    version,
+                    new TestValue($"v{version}"),
+                    Ttl,
+                    CancellationToken.None
+                )
+            )
+        );
 
         var entry = await cache.GetAsync<TestValue>(key, CancellationToken.None);
         AssertEntry(entry, 500, false, "v500");
@@ -339,7 +431,7 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
             cache.SetAsync(key, 100, new TestValue("v100"), Ttl, CancellationToken.None),
             cache.DeleteAsync(key, 101, Ttl, CancellationToken.None),
             cache.SetAsync(key, 99, new TestValue("v99"), Ttl, CancellationToken.None),
-            cache.SetAsync(key, 98, new TestValue("v98"), Ttl, CancellationToken.None)
+            cache.SetAsync(key, 98, new TestValue("v98"), Ttl, CancellationToken.None),
         };
 
         await Task.WhenAll(operations);
@@ -354,13 +446,28 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     [InlineData(9007199254740991L, 9007199254740992L)]
     [InlineData(9007199254740992L, 9007199254740993L)]
     [InlineData(9223372036854775806L, long.MaxValue)]
-    public async Task LargeVersions_AreComparedWithoutLuaNumberPrecisionLoss(long lowerVersion, long higherVersion)
+    public async Task LargeVersions_AreComparedWithoutLuaNumberPrecisionLoss(
+        long lowerVersion,
+        long higherVersion
+    )
     {
         var cache = fixture.CreateCache();
         var key = NewKey();
-        await cache.SetAsync(key, lowerVersion, new TestValue($"v{lowerVersion}"), Ttl, CancellationToken.None);
+        await cache.SetAsync(
+            key,
+            lowerVersion,
+            new TestValue($"v{lowerVersion}"),
+            Ttl,
+            CancellationToken.None
+        );
 
-        var result = await cache.SetAsync(key, higherVersion, new TestValue($"v{higherVersion}"), Ttl, CancellationToken.None);
+        var result = await cache.SetAsync(
+            key,
+            higherVersion,
+            new TestValue($"v{higherVersion}"),
+            Ttl,
+            CancellationToken.None
+        );
         var entry = await cache.GetAsync<TestValue>(key, CancellationToken.None);
 
         Assert.Equal(new CacheWriteResult(CacheWriteStatus.Written, higherVersion), result);
@@ -371,9 +478,13 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IHostEnvironment>(new TestHostEnvironment(environmentName));
-        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Service:Name"] = serviceName })
-            .Build());
+        services.AddSingleton<IConfiguration>(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?> { ["Service:Name"] = serviceName }
+                )
+                .Build()
+        );
         services.AddSingleton(fixture.Connection);
         services.AddVersionedCache();
         return services.BuildServiceProvider();
@@ -393,7 +504,12 @@ public sealed class RedisVersionedCacheIntegrationTests(RedisFixture fixture)
         Assert.Equal(value, entry.Value);
     }
 
-    private static void AssertEntry(VersionedCacheEntry<TestValue>? entry, long version, bool isDeleted, string? valueName)
+    private static void AssertEntry(
+        VersionedCacheEntry<TestValue>? entry,
+        long version,
+        bool isDeleted,
+        string? valueName
+    )
     {
         Assert.NotNull(entry);
         Assert.Equal(version, entry.Version);
@@ -424,7 +540,9 @@ public sealed class RedisFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
-        _connectionMultiplexer = await ConnectionMultiplexer.ConnectAsync(_container.GetConnectionString());
+        _connectionMultiplexer = await ConnectionMultiplexer.ConnectAsync(
+            _container.GetConnectionString()
+        );
     }
 
     public async Task DisposeAsync()
@@ -438,16 +556,31 @@ public sealed class RedisFixture : IAsyncLifetime
     }
 
     public RedisVersionedCache CreateCache(
-        string environmentName = "test", string serviceName = "identity-service") => new(
-        _connectionMultiplexer ?? throw new InvalidOperationException("Redis fixture is not initialized."),
-        Options.Create(new VersionedCacheOptions { EnvironmentName = environmentName, ServiceName = serviceName }));
+        string environmentName = "test",
+        string serviceName = "identity-service"
+    ) =>
+        new(
+            _connectionMultiplexer
+                ?? throw new InvalidOperationException("Redis fixture is not initialized."),
+            Options.Create(
+                new VersionedCacheOptions
+                {
+                    EnvironmentName = environmentName,
+                    ServiceName = serviceName,
+                }
+            )
+        );
 
     public IConnectionMultiplexer Connection =>
-        _connectionMultiplexer ?? throw new InvalidOperationException("Redis fixture is not initialized.");
+        _connectionMultiplexer
+        ?? throw new InvalidOperationException("Redis fixture is not initialized.");
 
     public async Task<long> GetPreciseTtlAsync(string key, CancellationToken cancellationToken)
     {
-        var result = await (_connectionMultiplexer ?? throw new InvalidOperationException("Redis fixture is not initialized."))
+        var result = await (
+            _connectionMultiplexer
+            ?? throw new InvalidOperationException("Redis fixture is not initialized.")
+        )
             .GetDatabase()
             .ExecuteAsync("PTTL", $"test:identity-service:{key}")
             .WaitAsync(cancellationToken);
